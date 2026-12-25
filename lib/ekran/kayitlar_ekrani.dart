@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/cupertino.dart';
 
 import '../rapor/rapor.dart';
 import '../rapor/rapor_deposu.dart';
@@ -14,40 +14,94 @@ class KayitlarEkrani extends StatefulWidget {
 }
 
 class _KayitlarEkraniState extends State<KayitlarEkrani> {
-  late final Future<List<Rapor>> _kayitlar = widget.depo.hepsi();
+  late Future<List<Rapor>> _kayitlar = widget.depo.hepsi();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.depo.surum.addListener(_yenile);
+  }
+
+  @override
+  void dispose() {
+    widget.depo.surum.removeListener(_yenile);
+    super.dispose();
+  }
+
+  void _yenile() {
+    setState(() {
+      _kayitlar = widget.depo.hepsi();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Kayıtlar')),
-      body: FutureBuilder<List<Rapor>>(
-        future: _kayitlar,
-        builder: (context, s) {
-          if (s.hasError) return Center(child: Text('Kayıtlar okunamadı: ${s.error}'));
-          final liste = s.data;
-          if (liste == null) return const Center(child: CircularProgressIndicator());
-          if (liste.isEmpty) return const Center(child: Text('Henüz test kaydı yok.'));
-          final saglam = Rapor.zinciriDenetle(liste);
-          return Sayfa(children: [
-            for (var i = liste.length - 1; i >= 0; i--)
-              Card(
-                child: ListTile(
-                  leading: Icon(
-                    liste[i].gecti && saglam[i] ? Icons.check_circle : Icons.cancel,
-                    color: liste[i].gecti && saglam[i] ? gectiRengi : kaldiRengi,
-                  ),
-                  title: Text(liste[i].gorev),
-                  subtitle: Text(saglam[i]
-                      ? '${tarihYaz(liste[i].baslangic)} · ${liste[i].gecti ? 'Geçti' : 'Kaldı'}'
-                      : 'Kayıt değiştirilmiş'),
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                    builder: (_) => SonucEkrani(rapor: liste[i], saglam: saglam[i]),
-                  )),
-                ),
+    return CupertinoPageScaffold(
+      child: CustomScrollView(slivers: [
+        const CupertinoSliverNavigationBar(largeTitle: Text('Kayıtlar')),
+        FutureBuilder<List<Rapor>>(
+          future: _kayitlar,
+          builder: (context, s) {
+            final liste = s.data;
+            if (s.hasError) return _mesaj('Kayıtlar okunamadı', '${s.error}');
+            if (liste == null) {
+              return const SliverFillRemaining(
+                  hasScrollBody: false, child: Center(child: CupertinoActivityIndicator()));
+            }
+            if (liste.isEmpty) {
+              return _mesaj('Henüz kayıt yok',
+                  'Testler sekmesinden bir görev çalıştır. Sonucu burada görünür.');
+            }
+            return SliverToBoxAdapter(child: _liste(liste));
+          },
+        ),
+        const SliverSafeArea(top: false, sliver: SliverToBoxAdapter(child: SizedBox(height: 16))),
+      ]),
+    );
+  }
+
+  Widget _mesaj(String baslik, String metin) => SliverFillRemaining(
+        hasScrollBody: false,
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text(baslik,
+                textAlign: TextAlign.center,
+                style: yaziStili(context, boyut: 22, kalinlik: FontWeight.w600)),
+            const SizedBox(height: 6),
+            Text(metin,
+                textAlign: TextAlign.center, style: yaziStili(context, renk: Renk.ikincil)),
+          ]),
+        ),
+      );
+
+  Widget _liste(List<Rapor> liste) {
+    final saglam = Rapor.zinciriDenetle(liste);
+    return CupertinoListSection.insetGrouped(
+      children: [
+        for (var i = liste.length - 1; i >= 0; i--)
+          CupertinoListTile.notched(
+            leading: Icon(
+              liste[i].gecti && saglam[i]
+                  ? CupertinoIcons.checkmark_circle_fill
+                  : CupertinoIcons.xmark_circle_fill,
+              color: Renk.bul(
+                  context, liste[i].gecti && saglam[i] ? Renk.gecti : Renk.kaldi),
+            ),
+            title: Text(liste[i].gorev),
+            subtitle: Text(tarihYaz(liste[i].baslangic),
+                style: yaziStili(context, boyut: 13, renk: Renk.ikincil)),
+            additionalInfo: Text(
+                !saglam[i] ? 'Değiştirilmiş' : (liste[i].gecti ? 'Geçti' : 'Kaldı'),
+                style: yaziStili(context, boyut: 15, renk: Renk.ikincil)),
+            trailing: const CupertinoListTileChevron(),
+            onTap: () => Navigator.of(context, rootNavigator: true).push(
+              CupertinoPageRoute<void>(
+                builder: (_) => SonucEkrani(rapor: liste[i], saglam: saglam[i]),
               ),
-          ]);
-        },
-      ),
+            ),
+          ),
+      ],
     );
   }
 }

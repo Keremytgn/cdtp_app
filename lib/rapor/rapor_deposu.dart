@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'rapor.dart';
@@ -5,6 +6,9 @@ import 'rapor.dart';
 /// Kayıtlara yalnızca ekleme yapılır; değiştirme ya da silme işlevi bilerek yok.
 class RaporDeposu {
   static const _anahtar = 'raporlar';
+
+  /// Her yeni kayıtta artar; kayıt listesi kendini bununla yeniler.
+  final surum = ValueNotifier<int>(0);
 
   Future<List<Rapor>> hepsi() async {
     final p = await SharedPreferences.getInstance();
@@ -18,6 +22,7 @@ class RaporDeposu {
     final rapor = Rapor.yeni(icerik, oncekiOzet: onceki);
     final yazildi = await p.setStringList(_anahtar, [...satirlar, rapor.yaz()]);
     if (!yazildi) throw StateError('Rapor cihaza yazılamadı');
+    surum.value++;
     return rapor;
   }
 }

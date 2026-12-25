@@ -46,6 +46,9 @@ class Oturum extends ChangeNotifier {
   double get sure => _saat.elapsedMilliseconds / 1000;
   double get ilerleme => _deger?.ilerleme ?? 0;
 
+  /// Koşulların şu anki hâli; test sürerken ekranda canlı gösterilir.
+  List<Kontrol> get kosullar => _deger?.sonuc(sure) ?? const [];
+
   bool get bagli =>
       telemetri != null &&
       _sonVeri.elapsedMilliseconds <= Sinirlar.enUzunKopma * 1000;
